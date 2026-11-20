@@ -18,8 +18,7 @@ class BoardView(Canvas):
         self.vykresli_figurky()
 
     def vykresli_sachovnici(self):
-        barvy = ["#f0d9b5", "#b58863"]
-
+        barva_index = ["#f0d9b5", "#b58863"]
         for radek in range(8):
             for sloupec in range(8):
                 x1 = sloupec * self.velikost_pole
@@ -126,7 +125,7 @@ class InfoPanelView(Frame):
         self.label_stav.config(text=f"Na tahu: {text_hrace}")
 
 class HlavniOknoFrame(Frame):
-    def __init__(self, root: Tk, game_manager) -> None:
+    def __init__(self, root: Tk, game_manager):
         super().__init__(root, bg="#222222")
         self.game_manager = game_manager
 
