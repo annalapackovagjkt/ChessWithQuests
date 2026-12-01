@@ -10,12 +10,12 @@ class Figurka:
         skok: bool = False
     ):
         self.nazev: str = nazev
-        # Barva/Tým: 1 = bílý, -1 = černý
         self.barva_tym: int = barva_tym
         self.pozice: Tuple[int, int] = pozice
         self.vektory: List[Vektor] = []
         self.vektory_utoku: List[Vektor] = []
         self.skok: bool = skok
+        self.se_hybala: bool = False
 
     def get_pozice() -> Tuple[int, int]:
         return self.pozice
