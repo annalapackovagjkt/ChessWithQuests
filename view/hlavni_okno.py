@@ -280,6 +280,33 @@ class QuestPanelView(Frame):
         self._canvasy[index] = canvas
         self.after_idle(lambda i=index: self._obnov_scroll(i))
 
+        Button(self.seznam_frame, text="← Zpět na questy", font=("Arial", 9),
+               bd=0, relief="flat", bg="#1f1f1f", fg="white",
+               activebackground="#3a3a3a", activeforeground="white", cursor="hand2",
+               command=lambda: self.prepni_obchod(index)).pack(pady=(4, 0))
+
+    def aktualizuj_questy(self):
+        for i, c in self._canvasy.items():
+            try:
+                self.scroll_pozice[i] = c.yview()[0]
+            except Exception:
+                pass
+        self._canvasy = {}
+
+        for widget in self.seznam_frame.winfo_children():
+            widget.destroy()
+
+        gm = self.game_manager
+        qm = gm.quest_manager
+        for i, hrac in enumerate(gm.hraci):
+            b = hrac.barva_tym
+            self._hlavicka_hrace(i, b)
+            if self.obchod_otevren[i]:
+                self._obchod(i, b)
+            else:
+                self._sekce("🎮 Hra", qm.hra_questy[b])
+                self._sekce("🏆 Celkově", qm.zobrazene_celkove(b))
+
 class InfoPanelView(Frame):
     def __init__(self, parent, game_manager):
         super().__init__(parent, bg="#1f1f1f", height=40)
@@ -332,6 +359,7 @@ class HlavniOknoFrame(Frame):
 
         self.quest_panel = QuestPanelView(obsah, self.game_manager)
         self.quest_panel.pack(side="right", fill="y")
+        self.quest_panel.pri_zmene_obchodu = self._zmena_obchodu
         self.quest_panel.pri_nakupu = self.aktualizuj_vse
 
         self.aktualizuj_vse()
