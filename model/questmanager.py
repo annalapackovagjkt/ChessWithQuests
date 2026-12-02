@@ -10,13 +10,13 @@ HERNI_POOL = [
     (2, "Seber střelce", "sebrana", 1, "Střelec", 50),
     (3, "Seber věž", "sebrana", 1, "Věž", 80),
     (4, "Seber dámu", "sebrana", 1, "Dáma", 150),
-    (5, "Seberte dohromady 3 pěšáky", "sebrana", 3, "Pěšák", 50),
-    (6, "Seberte dohromady 5 figurek", "sebrana", 5, None, 100),
+    (5, "Seber 3 pěšáky", "sebrana", 3, "Pěšák", 50),
+    (6, "Seber 5 figurek", "sebrana", 5, None, 100),
     (7, "Proveď rošádu", "rosada", 1, None, 80),
     (8, "Dej soupeři šach", "sach", 1, None, 50),
     (9, "Proměň pěšáka", "promena", 1, None, 100),
     (10, "Vezmi pěšáka braním mimochodem", "mimochodem", 1, None, 150),
-    (11, "Odehrajte dohromady 20 tahů", "tah", 20, None, 50),
+    (11, "Odehraj 15 tahů", "tah", 15, None, 50),
 ]
 
 CELKOVE_POOL = [
@@ -35,61 +35,79 @@ CELKOVE_POOL = [
 ]
 
 
+def _vytvor_questy(pool, kategorie: str) -> List[Quest]:
+    return [
+        Quest(i, n, n, odmena=o, kategorie=kategorie, udalost=u, cil=c, figurka=f)
+        for (i, n, u, c, f, o) in pool
+    ]
+
+
 class QuestManager:
     ukladat = True
     SOUBOR = "questy_celkem.json"
-    POCET_HERNICH = 5
-    POCET_CELKOVYCH = 5
+    POCET_HERNICH = 3
+    POCET_CELKOVYCH = 2
+    BARVY = (1, -1)
 
     def __init__(self, field_type: str = "StandardQuests"):
         self.field_type: str = field_type
-        self.seznam_questu: List[Quest] = []
-        self.celkove_questy: List[Quest] = []
-            Quest(i, n, n, odmena=o, kategorie="celkove", udalost=u, cil=c, figurka=f)
-            for (i, n, u, c, f, o) in CELKOVE_POOL
-        ]
-        self.dokonceno_ted: List[int] = []
+        # klíč = barva hráče
+        self.hra_questy: Dict[int, List[Quest]] = {1: [], -1: []}
+        self.celkove_questy: Dict[int, List[Quest]] = {
+            b: _vytvor_questy(CELKOVE_POOL, "celkove") for b in self.BARVY
+        }
+        self.dokonceno_ted: Dict[int, List[int]] = {1: [], -1: []}
+
+        self.body_hra: Dict[int, int] = {1: 0, -1: 0}
+        self.body_celkem: Dict[int, int] = {1: 0, -1: 0}
+
         koren = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.soubor = os.path.join(koren, self.SOUBOR)
         self._nacti()
         self.nova_hra()
 
     def nova_hra(self) -> None:
-        vyber = sample(HERNI_POOL, self.POCET_HERNICH)
-        self.seznam_questu = [
-            Quest(i, n, n, odmena=o, kategorie="hra", udalost=u, cil=c, figurka=f)
-            for (i, n, u, c, f, o) in vyber
-        ]
+        for b in self.BARVY:
+            vyber = sample(HERNI_POOL, self.POCET_HERNICH)
+            self.hra_questy[b] = _vytvor_questy(vyber, "hra")
+            self.body_hra[b] = 0
 
-    def prida_quest(self, quest: Quest) -> None:
+    def prida_quest(self, quest: Quest, barva: int = 1) -> None:
         if quest.kategorie == "celkove":
-            self.celkove_questy.append(quest)
+            self.celkove_questy[barva].append(quest)
         else:
-            self.seznam_questu.append(quest)
+            self.hra_questy[barva].append(quest)
 
-    def zobrazene_celkove(self) -> List[Quest]:
-        hotove = [q for q in self.celkove_questy if q.id_quest in self.dokonceno_ted]
-        aktivni = [q for q in self.celkove_questy if not q.splneno]
+    def zobrazene_celkove(self, barva: int) -> List[Quest]:
+        hotove = [q for q in self.celkove_questy[barva] if q.id_quest in self.dokonceno_ted[barva]]
+        aktivni = [q for q in self.celkove_questy[barva] if not q.splneno]
         return hotove + aktivni[:self.POCET_CELKOVYCH]
 
     def zkontroluj_questy(self, herni_data: Dict[str, Any]) -> List[Quest]:
+        barva = herni_data.get("barva")
+        hraci = [barva] if barva in self.BARVY else list(self.BARVY)
+
         nove_splnene = []
-        zmena_celkovych = False
+        zmena = False
 
-        for q in self.seznam_questu + self.celkove_questy:
-            if q.splneno:
-                continue
-            postup_pred = q.postup
-            if q.vyhodnot(herni_data):
-                q.splneno = True
-                q.splnil = herni_data.get("barva")
-                nove_splnene.append(q)
-                if q.kategorie == "celkove":
-                    self.dokonceno_ted.append(q.id_quest)
-            if q.kategorie == "celkove" and q.postup != postup_pred:
-                zmena_celkovych = True
+        for b in hraci:
+            for q in self.hra_questy[b] + self.celkove_questy[b]:
+                if q.splneno:
+                    continue
+                postup_pred = q.postup
+                if q.vyhodnot(herni_data):
+                    q.splneno = True
+                    q.splnil = b
+                    nove_splnene.append(q)
+                    self.body_hra[b] += q.odmena
+                    self.body_celkem[b] += q.odmena
+                    zmena = True
+                    if q.kategorie == "celkove":
+                        self.dokonceno_ted[b].append(q.id_quest)
+                if q.kategorie == "celkove" and q.postup != postup_pred:
+                    zmena = True
 
-        if zmena_celkovych:
+        if zmena:
             self._uloz()
         return nove_splnene
 
@@ -100,20 +118,35 @@ class QuestManager:
         try:
             with open(self.soubor, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            for q in self.celkove_questy:
-                zaznam = data.get(str(q.id_quest))
-                if zaznam:
-                    q.postup = int(zaznam.get("postup", 0))
-                    q.splneno = bool(zaznam.get("splneno", False))
-                    q.splnil = zaznam.get("splnil")
+            for b in self.BARVY:
+                zaznam_hrace = data.get(str(b), {})
+                if "questy" in zaznam_hrace:                 # nový formát
+                    zaznamy = zaznam_hrace["questy"]
+                    self.body_celkem[b] = int(zaznam_hrace.get("body", 0))
+                else:
+                    zaznamy = zaznam_hrace
+                for q in self.celkove_questy[b]:
+                    zaznam = zaznamy.get(str(q.id_quest))
+                    if zaznam:
+                        q.postup = int(zaznam.get("postup", 0))
+                        q.splneno = bool(zaznam.get("splneno", False))
+                        q.splnil = zaznam.get("splnil")
         except (OSError, ValueError, TypeError, AttributeError):
             pass
 
     def _uloz(self) -> None:
         if not QuestManager.ukladat:
             return
-        data = {str(q.id_quest): {"postup": q.postup, "splneno": q.splneno, "splnil": q.splnil}
-                for q in self.celkove_questy}
+        data = {
+            str(b): {
+                "body": self.body_celkem[b],
+                "questy": {
+                    str(q.id_quest): {"postup": q.postup, "splneno": q.splneno, "splnil": q.splnil}
+                    for q in self.celkove_questy[b]
+                },
+            }
+            for b in self.BARVY
+        }
         try:
             with open(self.soubor, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)

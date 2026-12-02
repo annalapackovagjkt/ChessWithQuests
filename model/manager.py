@@ -64,7 +64,8 @@ class GameManager:
         self.game_logger.konec_hry(zprava)
         self.quest_manager.udalost("konec")
         if zprava.startswith("Šach mat"):
-            self.quest_manager.udalost("mat", None)
+            vitez = 1 if "Bílý" in zprava else -1
+            self.quest_manager.udalost("mat", vitez)
 
     def proved_tah(self, odkud: Tuple[int, int], kam: Tuple[int, int], promena: str = "Dáma") -> bool:
         if self.konec:
