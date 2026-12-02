@@ -96,38 +96,41 @@ class QuestPanelView(Frame):
         self.pack_propagate(False)
         self.game_manager = game_manager
 
-        Label(self, text="🎯 Aktivní Quests", font=("Arial", 14, "bold"), fg="white", bg="#2e2e2e").pack(pady=(15, 10))
+        Label(self, text="🎯 Questy", font=("Arial", 14, "bold"),
+              fg="white", bg="#2e2e2e").pack(pady=(15, 5))
 
         self.seznam_frame = Frame(self, bg="#2e2e2e")
         self.seznam_frame.pack(fill="both", expand=True, padx=10)
+
+    def _sekce(self, nadpis, questy, ukaz_kdo):
+        Label(self.seznam_frame, text=nadpis, font=("Arial", 11, "bold"),
+              fg="#f0d9b5", bg="#2e2e2e").pack(anchor="w", pady=(10, 2))
+
+        for q in questy:
+            text = f"{'✔' if q.splneno else '•'} {q.nazev}"
+            if q.cil > 1 and not q.splneno:
+                text += f" ({q.postup}/{q.cil})"
+            text += f"  +{q.odmena}"
+            if q.splneno and ukaz_kdo and q.splnil is not None:
+                text += " – " + ("Bílý" if q.splnil == 1 else "Černý")
+
+            Label(
+                self.seznam_frame,
+                text=text,
+                font=("Arial", 10),
+                fg="#4caf50" if q.splneno else "#dddddd",
+                bg="#2e2e2e",
+                wraplength=225,
+                justify="left"
+            ).pack(anchor="w", pady=2)
 
     def aktualizuj_questy(self):
         for widget in self.seznam_frame.winfo_children():
             widget.destroy()
 
-        questy = getattr(self.game_manager, "questy", None) or getattr(self.game_manager, "quests", [])
-
-        if not questy:
-            Label(self.seznam_frame, text="Žádné aktivní questy", font=("Arial", 10), fg="#aaaaaa", bg="#2e2e2e").pack(
-                anchor="w")
-            return
-
-        for q in questy:
-            nazev = getattr(q, "nazev", str(q))
-            splneno = getattr(q, "splneno", False)
-
-            barva = "#4caf50" if splneno else "#dddddd"
-            prefix = "✔ " if splneno else "• "
-
-            Label(
-                self.seznam_frame,
-                text=f"{prefix}{nazev}",
-                font=("Arial", 11),
-                fg=barva,
-                bg="#2e2e2e",
-                wraplength=230,
-                justify="left"
-            ).pack(anchor="w", pady=4)
+        qm = self.game_manager.quest_manager
+        self._sekce("🎮 Questy této hry", qm.seznam_questu, True)
+        self._sekce("🏆 Celkové questy", qm.zobrazene_celkove(), False)
 
 class InfoPanelView(Frame):
     def __init__(self, parent, game_manager):
