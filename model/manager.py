@@ -15,9 +15,16 @@ from model.dama import Dáma
 from model.vez import Věž
 from model.kun import Kůň
 from model.strelec import Střelec
+import time
 
 
 class GameManager:
+
+    PISMENA = {"Král": "K", "Dáma": "D", "Věž": "V", "Střelec": "S", "Kůň": "J", "Pěšák": ""}
+
+    @staticmethod
+    def _pole(pozice: Tuple[int, int]) -> str:
+        return "abcdefgh"[pozice[0]] + str(pozice[1] + 1)
 
     def __init__(self, plocha: Optional[HerniPlocha] = None, hraci: Optional[List[Hrac]] = None):
         self.plocha: HerniPlocha = plocha if plocha else HerniPlocha()
@@ -40,6 +47,8 @@ class GameManager:
         self.pulty_bez_zmeny: int = 0
         self.pozice_pocty: dict = {}
         self._zaznamenej_pozici()
+        self.zbyva = {1: 600.0, -1: 600.0}
+        self.posledni_tik = time.monotonic()
 
     def zacni_tah(self) -> Tah:
         self.aktualni_tah = Tah()
@@ -52,6 +61,9 @@ class GameManager:
         self.aktualni_tah = None
 
     def proved_tah(self, odkud: Tuple[int, int], kam: Tuple[int, int], promena: str = "Dáma") -> bool:
+        if self.konec:
+            return False
+        self.aktualizuj_cas()
         if self.konec:
             return False
 
@@ -73,7 +85,8 @@ class GameManager:
         self.plocha.posun_figurku(odkud, kam)
         figurka.se_hybala = True
 
-        if figurka.nazev == "Král" and abs(kam[0] - odkud[0]) == 2:
+        rosada = figurka.nazev == "Král" and abs(kam[0] - odkud[0]) == 2
+        if rosada:
             y = kam[1]
             if kam[0] == 6:
                 vez_odkud, vez_kam = (7, y), (5, y)
@@ -93,14 +106,35 @@ class GameManager:
         else:
             self.pulty_bez_zmeny += 1
 
+        promena_zapis = ""
         posledni_radek = 7 if figurka.barva_tym == 1 else 0
         if figurka.nazev == "Pěšák" and kam[1] == posledni_radek:
             tridy = {"Dáma": Dáma, "Věž": Věž, "Kůň": Kůň, "Střelec": Střelec}
-            nova = tridy.get(promena, Dáma)(barva_tym=figurka.barva_tym)
+            if promena not in tridy:
+                promena = "Dáma"
+            nova = tridy[promena](barva_tym=figurka.barva_tym)
             self.plocha.poloz_figurku(nova, kam[0], kam[1])
+            promena_zapis = "=" + self.PISMENA[promena]
 
         self.aktivni_hrac = (self.aktivni_hrac + 1) % len(self.hraci)
         self._zaznamenej_pozici()
+
+        if rosada:
+            zapis = "O-O" if kam[0] == 6 else "O-O-O"
+        else:
+            zapis = (self.PISMENA[figurka.nazev] + self._pole(odkud)
+                     + ("x" if sebrana is not None else "-")
+                     + self._pole(kam) + promena_zapis)
+
+        dalsi = self.hraci[self.aktivni_hrac].barva_tym
+        if self.revizor_tahu.check_mat(dalsi):
+            zapis += "#"
+        elif self.revizor_tahu.check_sach(dalsi):
+            zapis += "+"
+
+        cislo = len(self.chess_writer.game_transcript) // 2 + 1
+        self.chess_writer.pridat_tah(zapis)
+        self.game_logger.zapis_tah(cislo, figurka.barva_tym, zapis)
         return True
 
     def _klic_pozice(self):
@@ -124,6 +158,23 @@ class GameManager:
             if len({(x + y) % 2 for x, y, _ in ostatni}) == 1:
                 return True
         return False
+
+    def aktualizuj_cas(self) -> Optional[str]:
+        ted = time.monotonic()
+        uplynulo = ted - self.posledni_tik
+        self.posledni_tik = ted
+
+        if self.konec:
+            return None
+
+        barva = self.hraci[self.aktivni_hrac].barva_tym
+        self.zbyva[barva] = max(0.0, self.zbyva[barva] - uplynulo)
+
+        if self.zbyva[barva] <= 0:
+            self.konec = True
+            vitez = "Černý" if barva == 1 else "Bílý"
+            return f"Čas vypršel! Vyhrál {vitez}."
+        return None
 
     def stav_hry(self) -> Optional[str]:
         barva = self.hraci[self.aktivni_hrac].barva_tym

@@ -8,6 +8,9 @@ from model.strelec import Střelec
 from model.dama import Dáma
 from model.kral import Král
 
+from model.logger import GameLogger
+GameLogger.zapis_povolen = False
+
 
 def priprav(gm, figurky, na_tahu=0):
     gm.plocha.mrizka = [[None for _ in range(8)] for _ in range(8)]
@@ -265,6 +268,31 @@ class Promena(unittest.TestCase):
         self.assertTrue(self.gm.proved_tah((0, 1), (0, 0), "Kůň"))
         self.assertEqual(self.gm.plocha.get_figurka(0, 0).nazev, "Kůň")
 
+class ZapisTahu(unittest.TestCase):
+    def test_zakladni_zapis(self):
+        gm = GameManager()
+        gm.proved_tah((4, 1), (4, 3))
+        gm.proved_tah((4, 6), (4, 4))
+        gm.proved_tah((6, 0), (5, 2))
+        self.assertEqual(gm.chess_writer.game_transcript, ["e2-e4", "e7-e5", "Jg1-f3"])
+
+    def test_zapis_matu(self):
+        gm = GameManager()
+        for odkud, kam in [((5, 1), (5, 2)), ((4, 6), (4, 4)), ((6, 1), (6, 3)), ((3, 7), (7, 3))]:
+            gm.proved_tah(odkud, kam)
+        self.assertEqual(gm.chess_writer.game_transcript[-1], "Dd8-h4#")
+
+    def test_zapis_rosady(self):
+        gm = GameManager()
+        priprav(gm, [(Král, 1, 4, 0), (Věž, 1, 7, 0), (Král, -1, 4, 7)])
+        gm.proved_tah((4, 0), (6, 0))
+        self.assertEqual(gm.chess_writer.game_transcript[-1], "O-O")
+
+    def test_zapis_promeny(self):
+        gm = GameManager()
+        priprav(gm, [(Král, 1, 4, 0), (Král, -1, 7, 4), (Pěšák, 1, 0, 6)])
+        gm.proved_tah((0, 6), (0, 7), "Věž")
+        self.assertEqual(gm.chess_writer.game_transcript[-1], "a7-a8=V")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

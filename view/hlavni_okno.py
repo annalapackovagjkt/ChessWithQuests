@@ -180,6 +180,7 @@ class HlavniOknoFrame(Frame):
         self.quest_panel.pack(side="right", fill="y")
 
         self.aktualizuj_vse()
+        self.tik()
 
     def _zrus_vyber(self):
         self.board_view.vybrane_policko = None
@@ -252,7 +253,19 @@ class HlavniOknoFrame(Frame):
         self.hrac1_panel.aktualizuj()
         self.hrac2_panel.aktualizuj()
 
+    def tik(self):
+        gm = self.game_manager
+        zprava = gm.aktualizuj_cas()
+        self.hrac1_panel.aktualizuj()
+        self.hrac2_panel.aktualizuj()
+        if zprava:
+            self.aktualizuj_vse()
+            self.zobraz_konec_hry(zprava)
+        if not gm.konec:
+            self.after(100, self.tik)
+
     def zobraz_konec_hry(self, zprava: str):
+        self.game_manager.game_logger.konec_hry(zprava)
         messagebox.showinfo("Konec hry", zprava)
 
 class HracPanelView(Frame):
@@ -283,8 +296,12 @@ class HracPanelView(Frame):
         self.label = Label(self, text="", font=("Arial", 12, "bold"), fg="white", bg="#2e2e2e")
         self.label.pack(side="left", padx=10)
 
+        self.label_cas = Label(self, text="10:00", font=("Consolas", 16, "bold"),
+                               fg="white", bg="#1f1f1f", width=6)
+        self.label_cas.pack(side="right", padx=(5, 8), pady=4)
+
         self.label_sebrane = Label(self, text="", font=("Arial", 16), bg="#2e2e2e")
-        self.label_sebrane.pack(side="right", padx=10)
+        self.label_sebrane.pack(side="right", padx=5)
 
     def aktualizuj(self):
         gm = self.game_manager
@@ -299,6 +316,14 @@ class HracPanelView(Frame):
         text = " ".join(self.SYMBOLY.get((f.nazev, f.barva_tym), "?") for f in sebrane)
         barva_textu = "#ffffff" if hrac.barva_tym == -1 else "#9e9e9e"
         self.label_sebrane.config(text=text, fg=barva_textu)
+
+        zbyva = gm.zbyva[hrac.barva_tym]
+        celkem = int(zbyva + 0.999)
+        minuty, sekundy = divmod(celkem, 60)
+        self.label_cas.config(
+            text=f"{minuty:02d}:{sekundy:02d}",
+            fg="#ff5252" if zbyva < 30 else "white"
+        )
 
         je_na_tahu = (gm.aktivni_hrac == self.index_hrace)
         obrys = self.ZELENA if je_na_tahu else self.NEUTRALNI

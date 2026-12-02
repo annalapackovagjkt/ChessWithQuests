@@ -1,3 +1,5 @@
+from typing import Dict, Any
+
 class MetadataWriter:
 
     def __init__(self):

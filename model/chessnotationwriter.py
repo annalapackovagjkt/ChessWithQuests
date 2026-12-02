@@ -1,3 +1,7 @@
+from typing import List, Any, Dict
+from model.metadatawriter import MetadataWriter
+
+
 class ChessNotationWriter:
     def __init__(self, format_notace: str = "PGN"):
         super().__init__()
