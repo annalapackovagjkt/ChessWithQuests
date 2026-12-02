@@ -135,6 +135,20 @@ class GameManager:
         cislo = len(self.chess_writer.game_transcript) // 2 + 1
         self.chess_writer.pridat_tah(zapis)
         self.game_logger.zapis_tah(cislo, figurka.barva_tym, zapis)
+
+        barva = figurka.barva_tym
+        qs = self.quest_manager
+        if sebrana is not None:
+            qs.udalost("sebrana", barva, figurka=sebrana.nazev)
+        if mimochodem:
+            qs.udalost("mimochodem", barva)
+        if rosada:
+            qs.udalost("rosada", barva)
+        if promena_zapis:
+            qs.udalost("promena", barva)
+        if zapis[-1] in "+#":
+            qs.udalost("sach", barva)
+        qs.udalost("tah", barva)
         return True
 
     def _klic_pozice(self):
