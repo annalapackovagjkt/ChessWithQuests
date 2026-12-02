@@ -16,6 +16,7 @@ from model.vez import Věž
 from model.kun import Kůň
 from model.strelec import Střelec
 import time
+from model.obchod import Obchod
 
 
 class GameManager:
@@ -39,6 +40,7 @@ class GameManager:
         self.game_logger: GameLogger = GameLogger("zapas.log")
         self.revizor_tahu: RevizorTahu = RevizorTahu(self.plocha)
         self.quest_manager: QuestManager = QuestManager()
+        self.obchod: Obchod = Obchod(self.quest_manager, self)
 
         self.metadata_writer: MetadataWriter = MetadataWriter()
         self.chess_writer: ChessNotationWriter = ChessNotationWriter("PGN")

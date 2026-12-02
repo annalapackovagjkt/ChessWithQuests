@@ -1,6 +1,7 @@
-from tkinter import Tk, Frame, Canvas, Label
+from tkinter import Tk, Frame, Canvas, Label, Scrollbar
 from tkinter import Toplevel, Button, messagebox
 from model.manager import GameManager
+from model.obchod import KATEGORIE
 
 
 class BoardView(Canvas):
@@ -30,6 +31,10 @@ class BoardView(Canvas):
         self.vykresli_mozne_tahy()
 
     def vykresli_sachovnici(self):
+        gm = self.game_manager
+        tema = gm.obchod.barvy_tematu(gm.hraci[gm.aktivni_hrac].barva_tym)
+        barvy = tema or self.barvy
+
         for radek in range(8):
             for sloupec in range(8):
                 x1 = sloupec * self.velikost_pole
@@ -40,7 +45,7 @@ class BoardView(Canvas):
                 if self.vybrane_policko == (sloupec, radek):
                     barva = "#baca44"
                 else:
-                    barva = self.barvy[(radek + sloupec) % 2]
+                    barva = barvy[(radek + sloupec) % 2]
                 self.create_rectangle(
                     x1, y1, x2, y2,
                     fill=barva,
@@ -91,15 +96,23 @@ class BoardView(Canvas):
                                  fill="#6a9955", outline="")
 class QuestPanelView(Frame):
     RAMECEK = "#161616"
-    POLOZKY = []
+    SIRKA = 300
+    SLOUPCE = 2
+    VYSKA_JEDEN = 250
+    VYSKA_OBA = 200
+    IKONY = {"Vzhled": "🎨", "Výhody": "⚡", "Útok": "⚔️"}
 
     def __init__(self, parent, game_manager):
-        super().__init__(parent, bg="#2e2e2e", width=270)
+        super().__init__(parent, bg="#2e2e2e", width=self.SIRKA)
         self.pack_propagate(False)
         self.game_manager = game_manager
 
         self.obchod_otevren = {0: False, 1: False}
         self.pri_zmene_obchodu = None
+        self.pri_nakupu = None
+        self.zpravy = {0: None, 1: None}
+        self.scroll_pozice = {0: 0.0, 1: 0.0}
+        self._canvasy = {}
 
         Label(self, text="🎯 Questy", font=("Arial", 14, "bold"),
               fg="white", bg="#2e2e2e").pack(pady=(12, 0))
@@ -107,11 +120,24 @@ class QuestPanelView(Frame):
         self.seznam_frame = Frame(self, bg="#2e2e2e")
         self.seznam_frame.pack(fill="both", expand=True, padx=10)
 
+        self.bind_all("<MouseWheel>", self._kolecko, add="+")
+
     def prepni_obchod(self, index):
         self.obchod_otevren[index] = not self.obchod_otevren[index]
+        self.zpravy[index] = None
         self.aktualizuj_questy()
         if self.pri_zmene_obchodu:
             self.pri_zmene_obchodu(index, self.obchod_otevren[index])
+
+    def _kolecko(self, event):
+        w = self.winfo_containing(event.x_root, event.y_root)
+        if w is None:
+            return
+        for c in self._canvasy.values():
+            cesta = str(c)
+            if str(w) == cesta or str(w).startswith(cesta + "."):
+                c.yview_scroll(-3 if event.delta > 0 else 3, "units")
+                return
 
     def _hlavicka_hrace(self, index, barva_tym):
         symbol = "♙" if barva_tym == 1 else "♟"
@@ -119,7 +145,7 @@ class QuestPanelView(Frame):
         qm = self.game_manager.quest_manager
 
         radek = Frame(self.seznam_frame, bg="#2e2e2e")
-        radek.pack(fill="x", pady=(12, 0))
+        radek.pack(fill="x", pady=(10, 0))
         Label(radek, text=f"Hráč {index + 1} · {barva} {symbol}",
               font=("Arial", 12, "bold"), fg="white", bg="#2e2e2e").pack(side="left")
         Label(radek, text=f"⭐ {qm.body_hra[barva_tym]}",
@@ -152,55 +178,107 @@ class QuestPanelView(Frame):
         Label(
             ramecek, text=text, font=("Arial", 9),
             fg="#4caf50" if q.splneno else "#dddddd",
-            bg="#2e2e2e", wraplength=235,
+            bg="#2e2e2e", wraplength=self.SIRKA - 35,
             justify="left", anchor="w"
         ).pack(fill="x", padx=6, pady=3)
 
+    def _akce(self, index, barva_tym, polozka):
+        ok, zprava = self.game_manager.obchod.akce(barva_tym, polozka.id)
+        self.zpravy[index] = (zprava, ok)
+        if self.pri_nakupu:
+            self.pri_nakupu()
+        else:
+            self.aktualizuj_questy()
+
+    def _polozka(self, rodic, index, barva_tym, p, radek, sloupec):
+        obchod = self.game_manager.obchod
+        wrap = (self.SIRKA - 40) // self.SLOUPCE - 20
+
+        karta = Frame(rodic, bg="#2e2e2e", highlightthickness=2,
+                      highlightbackground=self.RAMECEK, highlightcolor=self.RAMECEK)
+        karta.grid(row=radek, column=sloupec, sticky="nsew", padx=2, pady=2)
+
+        dol = Frame(karta, bg="#2e2e2e")
+        dol.pack(side="bottom", fill="x", padx=6, pady=(2, 5))
+        Label(dol, text=f"⭐ {p.cena}", font=("Arial", 9, "bold"),
+              fg="#f0d9b5", bg="#2e2e2e").pack(side="left")
+
+        text, stav = obchod.stav_tlacitka(barva_tym, p)
+        Button(dol, text=text, state=stav, font=("Arial", 8), width=8,
+               bd=0, relief="flat", bg="#1f1f1f", fg="white",
+               disabledforeground="#777777",
+               activebackground="#3a3a3a", activeforeground="white",
+               cursor="hand2" if stav == "normal" else "arrow",
+               command=lambda: self._akce(index, barva_tym, p)).pack(side="right")
+
+        Label(karta, text=p.nazev, font=("Arial", 9, "bold"), fg="#dddddd",
+              bg="#2e2e2e", wraplength=wrap, justify="left", anchor="w"
+              ).pack(anchor="w", padx=6, pady=(4, 0))
+        Label(karta, text=p.popis, font=("Arial", 8), fg="#aaaaaa",
+              bg="#2e2e2e", wraplength=wrap, justify="left", anchor="w"
+              ).pack(anchor="w", padx=6)
+
+    def _obnov_scroll(self, index):
+        c = self._canvasy.get(index)
+        if c is not None and c.winfo_exists():
+            c.update_idletasks()
+            c.configure(scrollregion=c.bbox("all"))
+            c.yview_moveto(self.scroll_pozice.get(index, 0.0))
+
     def _obchod(self, index, barva_tym):
         qm = self.game_manager.quest_manager
-
-        Label(self.seznam_frame, text="🛒 Obchod", font=("Arial", 10, "bold"),
-              fg="#f0d9b5", bg="#2e2e2e").pack(anchor="w", pady=(6, 2))
+        obchod = self.game_manager.obchod
+        otevrenych = sum(1 for v in self.obchod_otevren.values() if v)
+        vyska = self.VYSKA_JEDEN if otevrenych == 1 else self.VYSKA_OBA
 
         ramecek = self._ramecek()
-        Label(ramecek, text=f"⭐ {qm.body_celkem[barva_tym]} bodů",
-              font=("Arial", 14, "bold"), fg="#f0d9b5", bg="#2e2e2e").pack(pady=(6, 0))
-        Label(ramecek, text=f"z toho {qm.body_hra[barva_tym]} za tuto hru",
-              font=("Arial", 9), fg="#aaaaaa", bg="#2e2e2e").pack(pady=(0, 6))
+        Label(ramecek, text=f"🛒 ⭐ {qm.body_celkem[barva_tym]} bodů",
+              font=("Arial", 11, "bold"), fg="#f0d9b5", bg="#2e2e2e"
+              ).pack(side="left", padx=6, pady=4)
+        Label(ramecek, text=f"z toho {qm.body_hra[barva_tym]} v této hře",
+              font=("Arial", 8), fg="#aaaaaa", bg="#2e2e2e"
+              ).pack(side="right", padx=6)
 
-        Label(self.seznam_frame, text="Co si můžeš koupit", font=("Arial", 10, "bold"),
-              fg="#f0d9b5", bg="#2e2e2e").pack(anchor="w", pady=(6, 2))
+        zprava = self.zpravy.get(index)
+        if zprava:
+            text, ok = zprava
+            Label(self.seznam_frame, text=text, font=("Arial", 9),
+                  fg="#4caf50" if ok else "#ff5252", bg="#2e2e2e",
+                  wraplength=self.SIRKA - 35, justify="left").pack(anchor="w", pady=1)
 
-        if not self.POLOZKY:
-            Label(self.seznam_frame, text="Zatím tu nic není.\nZboží brzy přibude.",
-                  font=("Arial", 9), fg="#aaaaaa", bg="#2e2e2e").pack(pady=8)
-        else:
-            for nazev, cena in self.POLOZKY:
-                radek = self._ramecek()
-                Label(radek, text=nazev, font=("Arial", 9), fg="#dddddd",
-                      bg="#2e2e2e").pack(side="left", padx=6, pady=3)
-                Label(radek, text=f"⭐ {cena}", font=("Arial", 9, "bold"), fg="#f0d9b5",
-                      bg="#2e2e2e").pack(side="right", padx=6)
+        kontejner = Frame(self.seznam_frame, bg="#2e2e2e")
+        kontejner.pack(fill="x", pady=(3, 0))
 
-            Button(self.seznam_frame, text="← Zpět na questy", font=("Arial", 9),
-                   bd=0, relief="flat", bg="#1f1f1f", fg="white",
-                   activebackground="#3a3a3a", activeforeground="white", cursor="hand2",
-                   command=lambda: self.prepni_obchod(index)).pack(pady=(6, 0))
+        canvas = Canvas(kontejner, height=vyska, bg="#2e2e2e",
+                        highlightthickness=0, yscrollincrement=20)
+        posuvnik = Scrollbar(kontejner, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=posuvnik.set)
+        posuvnik.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="x", expand=True)
 
-        def aktualizuj_questy(self):
-            for widget in self.seznam_frame.winfo_children():
-                widget.destroy()
+        vnitrni = Frame(canvas, bg="#2e2e2e")
+        okno_id = canvas.create_window((0, 0), window=vnitrni, anchor="nw")
+        canvas.bind("<Configure>", lambda e: canvas.itemconfig(okno_id, width=e.width))
+        vnitrni.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
 
-            gm = self.game_manager
-            qm = gm.quest_manager
-            for i, hrac in enumerate(gm.hraci):
-                b = hrac.barva_tym
-                self._hlavicka_hrace(i, b)
-                if self.obchod_otevren[i]:
-                    self._obchod(i, b)
-                else:
-                    self._sekce("🎮 Hra", qm.hra_questy[b])
-                    self._sekce("🏆 Celkově", qm.zobrazene_celkove(b))
+        for s in range(self.SLOUPCE):
+            vnitrni.grid_columnconfigure(s, weight=1, uniform="polozky")
+
+        r = 0
+        for kategorie in KATEGORIE:
+            Label(vnitrni, text=f"{self.IKONY.get(kategorie, '')} {kategorie}",
+                  font=("Arial", 10, "bold"), fg="#f0d9b5", bg="#2e2e2e"
+                  ).grid(row=r, column=0, columnspan=self.SLOUPCE, sticky="w", pady=(5, 1))
+            r += 1
+            polozky = obchod.polozky(kategorie)
+            for i, p in enumerate(polozky):
+                radek_karty = r + i // self.SLOUPCE
+                sloupec_karty = i % self.SLOUPCE
+                self._polozka(vnitrni, index, barva_tym, p, radek_karty, sloupec_karty)
+            r += (len(polozky) + self.SLOUPCE - 1) // self.SLOUPCE
+
+        self._canvasy[index] = canvas
+        self.after_idle(lambda i=index: self._obnov_scroll(i))
 
 class InfoPanelView(Frame):
     def __init__(self, parent, game_manager):
@@ -254,7 +332,7 @@ class HlavniOknoFrame(Frame):
 
         self.quest_panel = QuestPanelView(obsah, self.game_manager)
         self.quest_panel.pack(side="right", fill="y")
-        self.quest_panel.pri_zmene_obchodu = self._zmena_obchodu
+        self.quest_panel.pri_nakupu = self.aktualizuj_vse
 
         self.aktualizuj_vse()
         self.tik()
@@ -334,9 +412,6 @@ class HlavniOknoFrame(Frame):
         self.info_panel.aktualizuj_stav()
         self.hrac1_panel.aktualizuj()
         self.hrac2_panel.aktualizuj()
-        for okno in self.obchod_okna.values():
-            if okno.winfo_exists():
-                okno.obnov()
 
     def tik(self):
         gm = self.game_manager
