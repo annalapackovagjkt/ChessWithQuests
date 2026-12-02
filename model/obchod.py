@@ -29,18 +29,18 @@ POLOZKY = [
             "tema", True, {"barvy": ["#eeeed2", "#769656"]}),
     Polozka("tema_fialova", "Vzhled", "Fialová šachovnice", "Fialové pole pro odvážné.", 200,
             "tema", True, {"barvy": ["#e8dff5", "#8b6fb3"]}),
-    Polozka("efekt_tahu", "Vzhled", "Efekt tahu", "Jiskry na poli, kam táhneš.", 100, "efekt"),
-    Polozka("efekt_ztraty", "Vzhled", "Efekt ztráty", "Záblesk, když ti sebere figurku.", 120, "efekt"),
-    Polozka("efekt_brani", "Vzhled", "Efekt braní", "Záblesk, když sebereš ty.", 120, "efekt"),
+    Polozka("efekt_tahu", "Vzhled", "Efekt tahu", "Jiskry na poli, kam táhneš.", 100, "efekt", aktivni=True),
+    Polozka("efekt_ztraty", "Vzhled", "Efekt ztráty", "Záblesk, když ti sebere figurku.", 120, "efekt", aktivni=True),
+    Polozka("efekt_brani", "Vzhled", "Efekt braní", "Záblesk, když sebereš ty.", 120, "efekt", aktivni=True),
     # --- Výhody ---
     Polozka("plus_cas", "Výhody", "+60 sekund", "Hned přidá minutu na hodiny.", 100, "okamzite", True),
     Polozka("novy_quest", "Výhody", "Výměna questu", "Nesplněný quest hry za nový.", 80, "okamzite", True),
-    Polozka("dvojity_tah", "Výhody", "Dvojitý tah", "Jednou táhneš dvakrát po sobě.", 300, "schopnost"),
-    Polozka("stit", "Výhody", "Štít", "Jedna tvá figurka nejde 1 kolo sebrat.", 200, "schopnost"),
+    Polozka("dvojity_tah", "Výhody", "Dvojitý tah", "Jednou táhneš dvakrát po sobě.", 300, "schopnost", aktivni=True),
+    Polozka("stit", "Výhody", "Štít", "Jedna tvá figurka nejde 1 kolo sebrat.", 200, "schopnost", aktivni=True),
     # --- Útok ---
     Polozka("sabotaz", "Útok", "Sabotáž hodin", "Soupeři ubude 30 sekund.", 150, "okamzite", True),
-    Polozka("zmrazeni", "Útok", "Zmrazení", "Soupeřova figurka se 1 kolo nehne.", 250, "schopnost"),
-    Polozka("zed", "Útok", "Zeď", "Zablokuje pole, přes které soupeř 1 kolo netáhne.", 250, "schopnost"),
+    Polozka("zmrazeni", "Útok", "Zmrazení", "Soupeřova figurka se 1 kolo nehne.", 250, "schopnost", aktivni=True),
+    Polozka("zed", "Útok", "Zeď", "Zablokuje pole, přes které soupeř 1 kolo netáhne.", 250, "schopnost", aktivni=True),
 ]
 
 
@@ -71,16 +71,23 @@ class Obchod:
         p = self.najdi(self.tema[barva])
         return p.data.get("barvy") if p else None
 
+
+    HOTOVE_TYPY = ("tema", "okamzite")
+
+    def je_hotova(self, p: Polozka) -> bool:
+        return p.aktivni and p.typ in self.HOTOVE_TYPY
+
     def stav_tlacitka(self, barva: int, p: Polozka) -> Tuple[str, str]:
-        if not p.aktivni:
+        if not self.je_hotova(p):
             return "Brzy", "disabled"
         if p.typ == "tema" and p.id in self.vlastni[barva]:
             return ("✔ Používáš", "normal") if self.tema[barva] == p.id else ("Použít", "normal")
         return "Koupit", "normal"
 
+
     def akce(self, barva: int, id: str) -> Tuple[bool, str]:
         p = self.najdi(id)
-        if p is None or not p.aktivni:
+        if p is None or not self.je_hotova(p):
             return False, "Tato věc zatím není k dispozici."
 
         if p.typ == "tema" and id in self.vlastni[barva]:

@@ -24,6 +24,13 @@ class BoardView(Canvas):
         if 0 <= sloupec < 8 and 0 <= radek < 8 and self.pri_kliknuti:
             self.pri_kliknuti(sloupec, radek)
 
+    def zmen_velikost(self, nova_velikost_pole: int):
+        if nova_velikost_pole == self.velikost_pole:
+            return
+        self.velikost_pole = nova_velikost_pole
+        self.config(width=8 * nova_velikost_pole, height=8 * nova_velikost_pole)
+        self.prekresli()
+
     def prekresli(self):
         self.delete("all")
         self.vykresli_sachovnici()
@@ -61,6 +68,8 @@ class BoardView(Canvas):
             ("Dáma", 1): "♕", ("Dáma", -1): "♛",
             ("Král", 1): "♔", ("Král", -1): "♚"
         }
+        font = ("Arial", max(12, int(self.velikost_pole * 0.6)))
+        posun = max(1, self.velikost_pole // 50)  # posun stínu
 
         for y in range(8):
             for x in range(8):
@@ -74,12 +83,12 @@ class BoardView(Canvas):
                     barva_textu = "#ffffff" if figurka.barva_tym == 1 else "#111111"
 
                     self.create_text(
-                        cx + 1, cy + 1, text=symbol,
-                        font=("Arial", 36), fill="#000000"
+                        cx + posun, cy + posun, text=symbol,
+                        font=font, fill="#000000"
                     )
                     self.create_text(
                         cx, cy, text=symbol,
-                        font=("Arial", 36), fill=barva_textu
+                        font=font, fill=barva_textu
                     )
 
     def vykresli_mozne_tahy(self):
@@ -148,8 +157,11 @@ class QuestPanelView(Frame):
         radek.pack(fill="x", pady=(10, 0))
         Label(radek, text=f"Hráč {index + 1} · {barva} {symbol}",
               font=("Arial", 12, "bold"), fg="white", bg="#2e2e2e").pack(side="left")
-        Label(radek, text=f"⭐ {qm.body_hra[barva_tym]}",
-              font=("Arial", 12, "bold"), fg="#f0d9b5", bg="#2e2e2e").pack(side="right")
+
+        Label(radek, text=f"(+{qm.body_hra[barva_tym]})",
+              font=("Arial", 9), fg="#4caf50", bg="#2e2e2e").pack(side="right")
+        Label(radek, text=f"⭐ {qm.body_celkem[barva_tym]}",
+              font=("Arial", 12, "bold"), fg="#f0d9b5", bg="#2e2e2e").pack(side="right", padx=(0, 4))
 
     def _sekce(self, nadpis, questy):
         Label(self.seznam_frame, text=nadpis, font=("Arial", 10, "bold"),
@@ -342,18 +354,22 @@ class HlavniOknoFrame(Frame):
         velikost_pole = 60
         sirka_desky = 8 * velikost_pole
 
-        levy = Frame(obsah, bg="#222222")
-        levy.pack(side="left", padx=(0, 10))
+        levy = Frame(obsah, bg="#222222", width=sirka_desky, height=sirka_desky + 110)
+        levy.pack(side="left", fill="both", expand=True, padx=(0, 10))
+        levy.bind("<Configure>", self._pri_zmene_velikosti)
 
-        self.hrac1_panel = HracPanelView(levy, self.game_manager, 0, sirka_desky)
+        stred = Frame(levy, bg="#222222")
+        stred.place(relx=0.5, rely=0.5, anchor="center")
+
+        self.hrac1_panel = HracPanelView(stred, self.game_manager, 0, sirka_desky)
         self.hrac1_panel.pack(pady=(0, 6))
         self.hrac1_panel.pri_obchod = lambda: self.quest_panel.prepni_obchod(0)
 
-        self.board_view = BoardView(levy, self.game_manager, velikost_pole=velikost_pole)
+        self.board_view = BoardView(stred, self.game_manager, velikost_pole=velikost_pole)
         self.board_view.pack()
         self.board_view.pri_kliknuti = self.klik_na_pole
 
-        self.hrac2_panel = HracPanelView(levy, self.game_manager, 1, sirka_desky)
+        self.hrac2_panel = HracPanelView(stred, self.game_manager, 1, sirka_desky)
         self.hrac2_panel.pack(pady=(6, 0))
         self.hrac2_panel.pri_obchod = lambda: self.quest_panel.prepni_obchod(1)
 
@@ -369,6 +385,16 @@ class HlavniOknoFrame(Frame):
         panel = self.hrac1_panel if index == 0 else self.hrac2_panel
         panel.tlacitko_obchod.config(bg="#5a5a5a" if otevren else "#1f1f1f")
 
+    def _pri_zmene_velikosti(self, event):
+        volna_sirka = event.width
+        volna_vyska = event.height - 110
+        pole = max(30, min(volna_sirka, volna_vyska) // 8)
+        if pole == self.board_view.velikost_pole:
+            return
+        self.board_view.zmen_velikost(pole)
+        sirka = 8 * pole
+        self.hrac1_panel.config(width=sirka)
+        self.hrac2_panel.config(width=sirka)
 
     def _zrus_vyber(self):
         self.board_view.vybrane_policko = None
