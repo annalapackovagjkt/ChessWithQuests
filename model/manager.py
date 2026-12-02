@@ -60,6 +60,12 @@ class GameManager:
     def zrus_tah(self) -> None:
         self.aktualni_tah = None
 
+    def ukonci_hru(self, zprava: str) -> None:
+        self.game_logger.konec_hry(zprava)
+        self.quest_manager.udalost("konec")
+        if zprava.startswith("Šach mat"):
+            self.quest_manager.udalost("mat", None)
+
     def proved_tah(self, odkud: Tuple[int, int], kam: Tuple[int, int], promena: str = "Dáma") -> bool:
         if self.konec:
             return False
@@ -75,10 +81,12 @@ class GameManager:
         if kam not in self.revizor_tahu.generuj_bezpecne_tahy(odkud):
             return False
 
+        mimochodem = False
         sebrana = self.plocha.get_figurka(*kam)
         if figurka.nazev == "Pěšák" and sebrana is None and kam[0] != odkud[0]:
             sebrana = self.plocha.get_figurka(kam[0], odkud[1])
             self.plocha.mrizka[odkud[1]][kam[0]] = None
+            mimochodem = True
         if sebrana is not None:
             self.sebrane[figurka.barva_tym].append(sebrana)
 

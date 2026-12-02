@@ -265,7 +265,7 @@ class HlavniOknoFrame(Frame):
             self.after(100, self.tik)
 
     def zobraz_konec_hry(self, zprava: str):
-        self.game_manager.game_logger.konec_hry(zprava)
+        self.game_manager.ukonci_hru(zprava)
         messagebox.showinfo("Konec hry", zprava)
 
 class HracPanelView(Frame):
