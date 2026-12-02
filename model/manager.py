@@ -151,6 +151,7 @@ class GameManager:
         qs.udalost("tah", barva)
         return True
 
+    @property
     def _klic_pozice(self):
         figurky = self.revizor_tahu._figurky()
         rozlozeni = tuple((x, y, f.nazev, f.barva_tym) for x, y, f in figurky)
@@ -159,7 +160,7 @@ class GameManager:
         return (rozlozeni, self.aktivni_hrac, prava, self.revizor_tahu.en_passant_cil)
 
     def _zaznamenej_pozici(self) -> None:
-        klic = self._klic_pozice()
+        klic = self._klic_pozice
         self.pozice_pocty[klic] = self.pozice_pocty.get(klic, 0) + 1
 
     def _nedostatek_materialu(self) -> bool:
@@ -206,7 +207,7 @@ class GameManager:
         if self.pulty_bez_zmeny >= 100:
             self.konec = True
             return "Remíza – pravidlo 50 tahů."
-        if self.pozice_pocty.get(self._klic_pozice(), 0) >= 3:
+        if self.pozice_pocty.get(self._klic_pozice, 0) >= 3:
             self.konec = True
             return "Remíza – trojí opakování pozice."
         return None
